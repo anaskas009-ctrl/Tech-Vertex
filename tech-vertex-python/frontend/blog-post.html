@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title id="pageTitle">Article — Tech Vertex</title>
+<meta name="description" content="Insights from the Tech Vertex team.">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/styles.css">
+</head>
+<body>
+<a href="#main" class="skip-link">Skip to content</a>
+<div id="site-header"></div>
+
+<main id="main">
+  <section class="page-hero" style="padding-bottom:20px;" id="postHero">
+    <div class="container" style="max-width:760px;">
+      <div class="breadcrumb"><a href="/index.html">Home</a> / <a href="/blog.html">Blog</a> / <span id="crumbTitle">Article</span></div>
+      <div class="eyebrow" id="postCategory">Loading…</div>
+      <h1 id="postTitle">Loading article…</h1>
+      <div class="blog-meta" id="postMeta"></div>
+    </div>
+  </section>
+
+  <section class="section-sm">
+    <div class="container" style="max-width:760px;">
+      <div id="postBody" style="font-size:16.5px;color:var(--text-muted);line-height:1.8;"></div>
+      <div id="postTags" style="display:flex;gap:8px;margin-top:32px;flex-wrap:wrap;"></div>
+      <div class="divider" style="margin:40px 0;"></div>
+      <a href="/blog.html" class="btn btn-ghost">&larr; Back to all articles</a>
+    </div>
+  </section>
+</main>
+
+<div id="site-footer"></div>
+<script src="/assets/js/partials.js"></script>
+<script src="/assets/js/main.js"></script>
+<script src="/assets/js/api.js"></script>
+<script>
+async function loadPost() {
+  const slug = new URLSearchParams(location.search).get('slug');
+  if (!slug) { document.getElementById('postTitle').textContent = 'Article not found'; return; }
+  try {
+    const post = await api.get('/blog/' + encodeURIComponent(slug));
+    document.title = post.title + ' — Tech Vertex';
+    document.getElementById('pageTitle').textContent = post.title + ' — Tech Vertex';
+    document.getElementById('crumbTitle').textContent = post.title;
+    document.getElementById('postCategory').textContent = post.category;
+    document.getElementById('postTitle').textContent = post.title;
+    document.getElementById('postMeta').innerHTML = `<span>${post.author}</span><span>&middot;</span><span>${new Date(post.published_at).toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric' })}</span><span>&middot;</span><span>${post.read_minutes} min read</span>`;
+    document.getElementById('postBody').innerHTML = `<p>${post.excerpt}</p><p>${post.body}</p>`;
+    document.getElementById('postTags').innerHTML = post.tags.map(t => `<span class="badge">${t}</span>`).join('');
+  } catch (e) {
+    document.getElementById('postTitle').textContent = 'Article not found';
+    document.getElementById('postBody').innerHTML = '<p>This article may have been moved or removed.</p>';
+  }
+}
+document.addEventListener('partials:ready', loadPost);
+</script>
+</body>
+</html>

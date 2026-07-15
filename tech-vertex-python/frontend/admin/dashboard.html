@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — Tech Vertex Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/styles.css">
+<meta name="robots" content="noindex">
+<style>
+  body { display: flex; min-height: 100vh; }
+  .admin-sidebar { width: 240px; flex-shrink: 0; border-right: 1px solid var(--border); padding: 24px 16px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .admin-main { flex-grow: 1; padding: 32px 40px; max-width: calc(100vw - 240px); }
+  .admin-nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; font-size: 14px; color: var(--text-muted); margin-bottom: 2px; }
+  .admin-nav-item:hover { background: rgba(255,255,255,0.04); color: var(--text); }
+  .admin-nav-item.active { background: var(--accent-soft); color: var(--accent); }
+  .admin-topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; flex-wrap: wrap; gap: 12px; }
+  table.admin-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.admin-table th { text-align: left; padding: 10px 14px; color: var(--text-faint); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 1px solid var(--border); }
+  table.admin-table td { padding: 12px 14px; border-bottom: 1px solid var(--border); color: var(--text-muted); vertical-align: top; }
+  table.admin-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .table-actions { display: flex; gap: 6px; }
+  .icon-btn { width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border-strong); color: var(--text-muted); background: rgba(255,255,255,0.02); }
+  .icon-btn:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+  .status-pill { font-size: 11px; padding: 3px 9px; border-radius: 100px; text-transform: capitalize; }
+  .status-new { background: rgba(129,140,248,0.15); color: var(--accent); }
+  .status-read { background: rgba(255,255,255,0.06); color: var(--text-muted); }
+  .status-replied { background: rgba(34,197,94,0.12); color: #86efac; }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(5,7,13,0.7); backdrop-filter: blur(6px); z-index: 300; display: none; align-items: center; justify-content: center; padding: 20px; }
+  .modal-overlay.open { display: flex; }
+  .modal-box { max-width: 560px; width: 100%; padding: 32px; max-height: 86vh; overflow-y: auto; }
+  @media (max-width: 860px) { .admin-sidebar { position: fixed; left: -260px; z-index: 250; background: var(--bg); transition: left 0.25s ease; } .admin-sidebar.open { left: 0; } .admin-main { max-width: 100vw; padding: 24px 18px; } }
+</style>
+</head>
+<body>
+
+<aside class="admin-sidebar" id="sidebar">
+  <div class="logo" style="margin-bottom:24px;padding:0 8px;font-size:16px;">Tech Vertex <span style="color:var(--text-faint);font-weight:400;font-size:12px;">Admin</span></div>
+  <nav id="sidebarNav"></nav>
+  <div style="margin-top:24px;padding:14px 8px;border-top:1px solid var(--border);">
+    <p style="font-size:12.5px;margin:14px 0 10px;" id="whoami">Signed in</p>
+    <button class="btn btn-ghost btn-sm btn-block" id="logoutBtn">Log out</button>
+    <a href="/index.html" style="display:block;text-align:center;font-size:12.5px;color:var(--text-faint);margin-top:10px;">&larr; View site</a>
+  </div>
+</aside>
+
+<main class="admin-main">
+  <div class="admin-topbar">
+    <button class="btn btn-ghost btn-sm" id="mobileToggle" style="display:none;">☰ Menu</button>
+    <h1 id="sectionTitle" style="font-size:22px;margin:0;">Overview</h1>
+    <button class="btn btn-primary btn-sm" id="addBtn" style="display:none;">+ Add new</button>
+  </div>
+  <div id="content"></div>
+</main>
+
+<div class="modal-overlay" id="formModal">
+  <div class="glass modal-box">
+    <h3 id="formModalTitle" style="font-size:18px;margin-bottom:20px;">Edit</h3>
+    <form id="recordForm"></form>
+  </div>
+</div>
+
+<script src="/assets/js/api.js"></script>
+<script>
+if (!localStorage.getItem('tv_admin_token')) window.location.href = '/admin/login.html';
+
+// ---------- Resource configuration ----------
+const RESOURCES = {
+  overview: { label: 'Overview', icon: '◈' },
+  messages: {
+    label: 'Contact Messages', icon: '✉', path: '/admin/messages', readonly: true,
+    columns: ['name', 'email', 'subject', 'status', 'created_at'],
+    render: (r) => ({
+      name: r.name, email: r.email, subject: r.subject,
+      status: `<select data-status-id="${r.id}" class="status-select">
+        ${['new','read','replied'].map(s => `<option value="${s}" ${r.status===s?'selected':''}>${s}</option>`).join('')}
+      </select>`,
+      created_at: new Date(r.created_at).toLocaleDateString(),
+    }),
+  },
+  applications: {
+    label: 'Job Applications', icon: '🗂', path: '/admin/applications', readonly: true,
+    columns: ['name', 'email', 'job_title', 'created_at'],
+    render: (r) => ({ name: r.name, email: r.email, job_title: r.job_title || '—', created_at: new Date(r.created_at).toLocaleDateString() }),
+  },
+  subscribers: {
+    label: 'Newsletter', icon: '📩', path: '/admin/subscribers', readonly: true,
+    columns: ['email', 'created_at'],
+    render: (r) => ({ email: r.email, created_at: new Date(r.created_at).toLocaleDateString() }),
+  },
+  portfolio: {
+    label: 'Portfolio', icon: '🗂', path: '/admin/portfolio',
+    columns: ['title', 'client', 'category', 'result_metric'],
+    fields: [
+      { name: 'title', label: 'Title', type: 'text' },
+      { name: 'client', label: 'Client', type: 'text' },
+      { name: 'category', label: 'Category', type: 'text' },
+      { name: 'summary', label: 'Summary', type: 'textarea' },
+      { name: 'tech', label: 'Technologies', type: 'text' },
+      { name: 'result_metric', label: 'Result metric (e.g. +142%)', type: 'text' },
+      { name: 'result_label', label: 'Result label (e.g. conversion rate)', type: 'text' },
+      { name: 'image_gradient', label: 'Thumbnail style (g1–g6)', type: 'text' },
+      { name: 'live_url', label: 'Live URL', type: 'text' },
+      { name: 'sort_order', label: 'Sort order', type: 'number' },
+    ],
+  },
+  blog: {
+    label: 'Blog Posts', icon: '📝', path: '/admin/blog',
+    columns: ['title', 'category', 'author', 'published_at'],
+    fields: [
+      { name: 'title', label: 'Title', type: 'text' },
+      { name: 'slug', label: 'Slug (url-friendly)', type: 'text' },
+      { name: 'category', label: 'Category', type: 'text' },
+      { name: 'excerpt', label: 'Excerpt', type: 'textarea' },
+      { name: 'body', label: 'Body', type: 'textarea' },
+      { name: 'author', label: 'Author', type: 'text' },
+      { name: 'read_minutes', label: 'Read minutes', type: 'number' },
+      { name: 'published_at', label: 'Published date (YYYY-MM-DD)', type: 'text' },
+      { name: 'tags', label: 'Tags (comma separated)', type: 'taglist' },
+    ],
+  },
+  testimonials: {
+    label: 'Testimonials', icon: '💬', path: '/admin/testimonials',
+    columns: ['author', 'company', 'rating'],
+    fields: [
+      { name: 'author', label: 'Author', type: 'text' },
+      { name: 'role', label: 'Role', type: 'text' },
+      { name: 'company', label: 'Company', type: 'text' },
+      { name: 'quote', label: 'Quote', type: 'textarea' },
+      { name: 'rating', label: 'Rating (1-5)', type: 'number' },
+      { name: 'sort_order', label: 'Sort order', type: 'number' },
+    ],
+  },
+  pricing: {
+    label: 'Pricing Plans', icon: '💳', path: '/admin/pricing',
+    columns: ['name', 'price_monthly', 'is_featured'],
+    fields: [
+      { name: 'name', label: 'Plan name', type: 'text' },
+      { name: 'price_monthly', label: 'Monthly price (0 = custom)', type: 'number' },
+      { name: 'tagline', label: 'Tagline', type: 'text' },
+      { name: 'features', label: 'Features (comma separated)', type: 'taglist' },
+      { name: 'is_featured', label: 'Featured plan', type: 'checkbox' },
+      { name: 'sort_order', label: 'Sort order', type: 'number' },
+    ],
+  },
+  services: {
+    label: 'Services', icon: '⚙', path: '/admin/services',
+    columns: ['title', 'category', 'slug'],
+    fields: [
+      { name: 'category', label: 'Category group', type: 'text' },
+      { name: 'slug', label: 'Slug', type: 'text' },
+      { name: 'title', label: 'Title', type: 'text' },
+      { name: 'summary', label: 'Summary', type: 'textarea' },
+      { name: 'icon', label: 'Icon key', type: 'text' },
+      { name: 'items', label: 'Sub-services (comma separated)', type: 'taglist' },
+      { name: 'sort_order', label: 'Sort order', type: 'number' },
+    ],
+  },
+  team: {
+    label: 'Team Members', icon: '👥', path: '/admin/team',
+    columns: ['name', 'role'],
+    fields: [
+      { name: 'name', label: 'Name', type: 'text' },
+      { name: 'role', label: 'Role', type: 'text' },
+      { name: 'bio', label: 'Bio', type: 'textarea' },
+      { name: 'initials', label: 'Initials', type: 'text' },
+      { name: 'sort_order', label: 'Sort order', type: 'number' },
+    ],
+  },
+  careers: {
+    label: 'Careers', icon: '💼', path: '/admin/careers',
+    columns: ['title', 'department', 'location', 'is_open'],
+    fields: [
+      { name: 'title', label: 'Title', type: 'text' },
+      { name: 'department', label: 'Department', type: 'text' },
+      { name: 'location', label: 'Location', type: 'text' },
+      { name: 'employment_type', label: 'Employment type', type: 'text' },
+      { name: 'description', label: 'Description', type: 'textarea' },
+      { name: 'is_open', label: 'Open for applications', type: 'checkbox' },
+    ],
+  },
+};
+
+let currentResource = 'overview';
+
+function renderSidebar() {
+  document.getElementById('sidebarNav').innerHTML = Object.entries(RESOURCES).map(([key, r]) =>
+    `<a href="#" class="admin-nav-item ${key===currentResource?'active':''}" data-resource="${key}">
+      <span>${r.icon}</span> ${r.label}
+    </a>`).join('');
+  document.querySelectorAll('.admin-nav-item').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      currentResource = el.dataset.resource;
+      document.getElementById('sidebar').classList.remove('open');
+      route();
+    });
+  });
+}
+
+async function loadOverview() {
+  document.getElementById('sectionTitle').textContent = 'Overview';
+  document.getElementById('addBtn').style.display = 'none';
+  const content = document.getElementById('content');
+  content.innerHTML = '<p>Loading…</p>';
+  try {
+    const [messages, applications, subscribers, portfolio, blog] = await Promise.all([
+      api.get('/admin/messages', true), api.get('/admin/applications', true), api.get('/admin/subscribers', true),
+      api.get('/portfolio'), api.get('/blog'),
+    ]);
+    const newMsgs = messages.filter(m => m.status === 'new').length;
+    const cards = [
+      ['Unread messages', newMsgs, 'messages'],
+      ['Job applications', applications.length, 'applications'],
+      ['Newsletter subscribers', subscribers.length, 'subscribers'],
+      ['Portfolio projects', portfolio.length, 'portfolio'],
+      ['Blog posts', blog.length, 'blog'],
+    ];
+    content.innerHTML = `<div class="card-grid grid-3">
+      ${cards.map(([label, val, key]) => `
+        <a href="#" data-resource="${key}" class="glass glass-hover" style="padding:26px;display:block;">
+          <div style="font-family:var(--font-display);font-size:32px;font-weight:700;">${val}</div>
+          <div style="font-size:13.5px;color:var(--text-muted);margin-top:6px;">${label}</div>
+        </a>`).join('')}
+    </div>
+    <div class="glass" style="padding:26px;margin-top:20px;">
+      <h3 style="font-size:15px;margin-bottom:12px;">Recent messages</h3>
+      ${messages.slice(0,5).map(m => `<div style="padding:10px 0;border-bottom:1px solid var(--border);font-size:13.5px;">
+        <strong style="color:var(--text);">${m.name}</strong> — ${m.subject} <span style="color:var(--text-faint);">(${new Date(m.created_at).toLocaleDateString()})</span>
+      </div>`).join('') || '<p>No messages yet.</p>'}
+    </div>`;
+    content.querySelectorAll('[data-resource]').forEach(el => el.addEventListener('click', (e) => { e.preventDefault(); currentResource = el.dataset.resource; renderSidebar(); route(); }));
+  } catch (e) { content.innerHTML = `<p>Failed to load overview.</p>`; }
+}
+
+async function loadResourceTable(key) {
+  const cfg = RESOURCES[key];
+  document.getElementById('sectionTitle').textContent = cfg.label;
+  document.getElementById('addBtn').style.display = cfg.readonly ? 'none' : 'inline-flex';
+  const content = document.getElementById('content');
+  content.innerHTML = '<p>Loading…</p>';
+  try {
+    const rows = await api.get(cfg.path, true);
+    if (!rows.length) { content.innerHTML = `<div class="glass" style="padding:40px;text-align:center;"><p style="margin:0;">Nothing here yet.</p></div>`; return; }
+    const cols = cfg.columns;
+    content.innerHTML = `<div class="glass" style="padding:8px 0;overflow-x:auto;">
+      <table class="admin-table">
+        <thead><tr>${cols.map(c => `<th>${c.replace(/_/g,' ')}</th>`).join('')}<th></th></tr></thead>
+        <tbody>${rows.map(r => {
+          const display = cfg.render ? cfg.render(r) : r;
+          return `<tr>${cols.map(c => `<td>${display[c] ?? ''}</td>`).join('')}
+            <td class="table-actions">
+              ${!cfg.readonly ? `<button class="icon-btn" data-edit='${JSON.stringify(r).replace(/'/g, "&apos;")}' title="Edit">✎</button>` : ''}
+              <button class="icon-btn" data-delete="${r.id}" title="Delete">🗑</button>
+            </td></tr>`;
+        }).join('')}</tbody>
+      </table>
+    </div>`;
+
+    content.querySelectorAll('.status-select').forEach(sel => {
+      sel.addEventListener('change', async () => {
+        await api.put(`/admin/messages/${sel.dataset.statusId}`, { status: sel.value }, true);
+      });
+    });
+    content.querySelectorAll('[data-edit]').forEach(btn => {
+      btn.addEventListener('click', () => openForm(key, JSON.parse(btn.dataset.edit.replace(/&apos;/g, "'"))));
+    });
+    content.querySelectorAll('[data-delete]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Delete this record? This cannot be undone.')) return;
+        await api.del(`${cfg.path}/${btn.dataset.delete}`, true);
+        loadResourceTable(key);
+      });
+    });
+  } catch (e) {
+    if (e.status === 401) { localStorage.removeItem('tv_admin_token'); window.location.href = '/admin/login.html'; return; }
+    content.innerHTML = `<p>Failed to load data.</p>`;
+  }
+}
+
+function openForm(key, record) {
+  const cfg = RESOURCES[key];
+  document.getElementById('formModalTitle').textContent = record ? `Edit ${cfg.label}` : `Add ${cfg.label}`;
+  const form = document.getElementById('recordForm');
+  form.innerHTML = cfg.fields.map(f => {
+    let val = record ? record[f.name] : '';
+    if (f.type === 'taglist' && Array.isArray(val)) val = val.join(', ');
+    if (f.type === 'checkbox') {
+      return `<div class="field"><label><input type="checkbox" id="f_${f.name}" ${val ? 'checked' : ''} style="width:auto;margin-right:8px;">${f.label}</label></div>`;
+    }
+    if (f.type === 'textarea') {
+      return `<div class="field"><label for="f_${f.name}">${f.label}</label><textarea id="f_${f.name}">${val ?? ''}</textarea></div>`;
+    }
+    return `<div class="field"><label for="f_${f.name}">${f.label}</label><input id="f_${f.name}" type="${f.type==='number'?'number':'text'}" value="${(val ?? '').toString().replace(/"/g,'&quot;')}"></div>`;
+  }).join('') + `
+    <p id="formMsg" class="form-msg"></p>
+    <div style="display:flex;gap:10px;margin-top:10px;">
+      <button type="submit" class="btn btn-primary btn-block">Save</button>
+      <button type="button" class="btn btn-ghost" id="cancelForm">Cancel</button>
+    </div>`;
+
+  document.getElementById('cancelForm').addEventListener('click', () => document.getElementById('formModal').classList.remove('open'));
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const payload = {};
+    cfg.fields.forEach(f => {
+      const el = document.getElementById(`f_${f.name}`);
+      if (f.type === 'checkbox') payload[f.name] = el.checked ? 1 : 0;
+      else if (f.type === 'number') payload[f.name] = Number(el.value || 0);
+      else if (f.type === 'taglist') payload[f.name] = el.value.split(',').map(s => s.trim()).filter(Boolean);
+      else payload[f.name] = el.value;
+    });
+    const msg = document.getElementById('formMsg');
+    try {
+      if (record) await api.put(`${cfg.path}/${record.id}`, payload, true);
+      else await api.post(cfg.path, payload, true);
+      document.getElementById('formModal').classList.remove('open');
+      loadResourceTable(key);
+    } catch (err) {
+      msg.textContent = err.message;
+      msg.className = 'form-msg show err';
+    }
+  };
+
+  document.getElementById('formModal').classList.add('open');
+}
+
+document.getElementById('addBtn').addEventListener('click', () => openForm(currentResource, null));
+document.getElementById('formModal').addEventListener('click', (e) => { if (e.target.id === 'formModal') e.target.classList.remove('open'); });
+
+document.getElementById('logoutBtn').addEventListener('click', async () => {
+  try { await api.post('/admin/logout', {}, true); } catch {}
+  localStorage.removeItem('tv_admin_token');
+  window.location.href = '/admin/login.html';
+});
+
+document.getElementById('mobileToggle').addEventListener('click', () => document.getElementById('sidebar').classList.toggle('open'));
+if (window.innerWidth <= 860) document.getElementById('mobileToggle').style.display = 'inline-flex';
+
+function route() {
+  renderSidebar();
+  if (currentResource === 'overview') loadOverview();
+  else loadResourceTable(currentResource);
+}
+
+async function init() {
+  try {
+    const me = await api.get('/admin/me', true);
+    document.getElementById('whoami').textContent = `Signed in as ${me.username}`;
+  } catch (e) {
+    if (e.status === 401) { localStorage.removeItem('tv_admin_token'); window.location.href = '/admin/login.html'; return; }
+  }
+  route();
+}
+init();
+</script>
+</body>
+</html>

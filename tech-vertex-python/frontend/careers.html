@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Careers — Tech Vertex</title>
+<meta name="description" content="Open positions, benefits and culture at Tech Vertex.">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/styles.css">
+<style>
+  .job-row { display: flex; align-items: center; justify-content: space-between; padding: 24px 28px; gap: 20px; flex-wrap: wrap; }
+  .job-meta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(5,7,13,0.7); backdrop-filter: blur(6px); z-index: 300; display: none; align-items: center; justify-content: center; padding: 20px; }
+  .modal-overlay.open { display: flex; }
+  .modal-box { max-width: 460px; width: 100%; padding: 32px; }
+</style>
+</head>
+<body>
+<a href="#main" class="skip-link">Skip to content</a>
+<div class="loader-screen"><svg class="loader-mark" viewBox="0 0 32 32" fill="none"><path d="M16 2L29 9V23L16 30L3 23V9L16 2Z" stroke="#818cf8" stroke-width="2"/><circle cx="16" cy="16" r="3" fill="#818cf8"/></svg></div>
+<div id="site-header"></div>
+
+<main id="main">
+  <section class="page-hero" style="padding-bottom:30px;">
+    <div class="container">
+      <div class="breadcrumb"><a href="/index.html">Home</a> / Careers</div>
+      <div class="eyebrow">Careers</div>
+      <h1>Build the whole picture, not just one slice of it.</h1>
+      <p class="lead">We're a small, senior team — every hire works directly with clients, not through three layers of account management.</p>
+    </div>
+  </section>
+
+  <section class="section" style="background:var(--bg-elevated);">
+    <div class="container">
+      <div class="section-head center">
+        <div class="eyebrow">Why Tech Vertex</div>
+        <h2>Benefits & culture</h2>
+      </div>
+      <div class="card-grid grid-4">
+        <div class="glass reveal" style="padding:26px;"><h3 style="font-size:16px;">Remote-first</h3><p style="font-size:13.5px;">Work from anywhere with quarterly in-person team weeks.</p></div>
+        <div class="glass reveal" style="padding:26px;"><h3 style="font-size:16px;">Health coverage</h3><p style="font-size:13.5px;">Full medical, dental and vision from day one.</p></div>
+        <div class="glass reveal" style="padding:26px;"><h3 style="font-size:16px;">Learning budget</h3><p style="font-size:13.5px;">Annual budget for courses, conferences and certifications.</p></div>
+        <div class="glass reveal" style="padding:26px;"><h3 style="font-size:16px;">Flexible time off</h3><p style="font-size:13.5px;">No fixed cap — take what you need, we just ask you plan ahead.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head center">
+        <div class="eyebrow">Open positions</div>
+        <h2>Current openings</h2>
+      </div>
+      <div id="jobsList" style="display:flex;flex-direction:column;gap:14px;"></div>
+    </div>
+  </section>
+</main>
+
+<div id="site-footer"></div>
+
+<div class="modal-overlay" id="applyModal">
+  <div class="glass modal-box">
+    <h3 id="modalJobTitle" style="font-size:19px;margin-bottom:18px;">Apply</h3>
+    <form id="applyForm">
+      <input type="hidden" id="applyCareerId">
+      <div class="field"><label for="applyName">Full name</label><input id="applyName" required></div>
+      <div class="field"><label for="applyEmail">Email</label><input id="applyEmail" type="email" required></div>
+      <div class="field"><label for="applyNote">Why this role? (optional)</label><textarea id="applyNote" rows="3"></textarea></div>
+      <p id="applyMsg" class="form-msg"></p>
+      <div style="display:flex;gap:10px;">
+        <button type="submit" class="btn btn-primary btn-block">Submit application</button>
+        <button type="button" class="btn btn-ghost" id="closeModal">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/assets/js/partials.js"></script>
+<script src="/assets/js/main.js"></script>
+<script src="/assets/js/api.js"></script>
+<script>
+async function loadJobs() {
+  try {
+    const jobs = await api.get('/careers');
+    document.getElementById('jobsList').innerHTML = jobs.map(j => `
+      <div class="glass glass-hover job-row reveal">
+        <div>
+          <h3 style="font-size:17px;margin-bottom:4px;">${j.title}</h3>
+          <div class="job-meta">
+            <span class="badge">${j.department}</span>
+            <span style="font-size:13px;color:var(--text-faint);">${j.location} &middot; ${j.employment_type}</span>
+          </div>
+          <p style="font-size:13.5px;margin:10px 0 0;max-width:480px;">${j.description}</p>
+        </div>
+        <button class="btn btn-primary btn-sm" data-apply="${j.id}" data-title="${j.title}">Apply now</button>
+      </div>`).join('') || '<p>No open roles right now — check back soon.</p>';
+
+    document.querySelectorAll('.reveal').forEach(el => {
+      const io = new IntersectionObserver((entries) => entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.1 });
+      io.observe(el);
+    });
+
+    document.querySelectorAll('[data-apply]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('applyCareerId').value = btn.dataset.apply;
+        document.getElementById('modalJobTitle').textContent = 'Apply — ' + btn.dataset.title;
+        document.getElementById('applyModal').classList.add('open');
+      });
+    });
+  } catch (e) { console.error(e); }
+}
+document.addEventListener('partials:ready', loadJobs);
+
+document.getElementById('closeModal').addEventListener('click', () => document.getElementById('applyModal').classList.remove('open'));
+document.getElementById('applyModal').addEventListener('click', (e) => { if (e.target.id === 'applyModal') e.target.classList.remove('open'); });
+
+document.getElementById('applyForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = document.getElementById('applyCareerId').value;
+  const name = document.getElementById('applyName').value;
+  const email = document.getElementById('applyEmail').value;
+  const cover_note = document.getElementById('applyNote').value;
+  const msg = document.getElementById('applyMsg');
+  try {
+    const res = await api.post(`/careers/${id}/apply`, { name, email, cover_note });
+    msg.textContent = res.message;
+    msg.className = 'form-msg show ok';
+    setTimeout(() => { document.getElementById('applyModal').classList.remove('open'); e.target.reset(); msg.className = 'form-msg'; }, 1800);
+  } catch (err) {
+    msg.textContent = err.message;
+    msg.className = 'form-msg show err';
+  }
+});
+</script>
+</body>
+</html>

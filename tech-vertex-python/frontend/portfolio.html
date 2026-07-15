@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portfolio — Tech Vertex</title>
+<meta name="description" content="Selected client work across ecommerce, software, mobile apps, SEO and branding.">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/styles.css">
+<style>
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 40px; }
+  .filter-chip { font-size: 13px; padding: 9px 18px; border-radius: 100px; border: 1px solid var(--border-strong); color: var(--text-muted); background: rgba(255,255,255,0.02); transition: all 0.2s ease; }
+  .filter-chip:hover { color: var(--text); }
+  .filter-chip.active { background: linear-gradient(120deg, var(--grad-start), var(--grad-end)); color: #fff; border-color: transparent; }
+</style>
+</head>
+<body>
+<a href="#main" class="skip-link">Skip to content</a>
+<div class="loader-screen"><svg class="loader-mark" viewBox="0 0 32 32" fill="none"><path d="M16 2L29 9V23L16 30L3 23V9L16 2Z" stroke="#818cf8" stroke-width="2"/><circle cx="16" cy="16" r="3" fill="#818cf8"/></svg></div>
+<div id="site-header"></div>
+
+<main id="main">
+  <section class="page-hero" style="padding-bottom:30px;">
+    <div class="container">
+      <div class="breadcrumb"><a href="/index.html">Home</a> / Portfolio</div>
+      <div class="eyebrow">Selected work</div>
+      <h1>Real projects, real outcomes.</h1>
+      <p class="lead">A sample of engagements across ecommerce, software, mobile, SEO and brand identity work.</p>
+    </div>
+  </section>
+
+  <section class="section-sm">
+    <div class="container">
+      <div class="filter-bar" id="filterBar"></div>
+      <div class="card-grid grid-3" id="portfolioGrid"></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="glass center" style="padding:56px 40px;background:linear-gradient(135deg, rgba(79,70,229,0.16), rgba(124,58,237,0.1));">
+        <h2 style="font-size:clamp(24px,3vw,34px);max-width:560px;margin:0 auto 16px;">Want results like these for your team?</h2>
+        <a href="/contact.html" class="btn btn-primary">Start a project</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="site-footer"></div>
+<script src="/assets/js/partials.js"></script>
+<script src="/assets/js/main.js"></script>
+<script src="/assets/js/api.js"></script>
+<script>
+let allProjects = [];
+
+function renderProjects(filter) {
+  const list = filter === 'All' ? allProjects : allProjects.filter(p => p.category === filter);
+  document.getElementById('portfolioGrid').innerHTML = list.map(p => `
+    <div class="glass glass-hover portfolio-card reveal">
+      <div class="portfolio-thumb ${p.image_gradient}"></div>
+      <div class="portfolio-body">
+        <div class="portfolio-cat">${p.category}</div>
+        <h3>${p.title}</h3>
+        <p style="font-size:14px;">${p.summary}</p>
+        <p style="font-size:12.5px;color:var(--text-faint);margin:0;">${p.tech}</p>
+        <div class="portfolio-meta">
+          <div><div class="portfolio-metric">${p.result_metric || ''}</div><div class="portfolio-metric-label">${p.result_label || ''}</div></div>
+          <span class="badge">${p.client}</span>
+        </div>
+      </div>
+    </div>`).join('') || '<p>No projects match this filter yet.</p>';
+
+  document.querySelectorAll('.reveal').forEach(el => {
+    const io = new IntersectionObserver((entries) => entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.1 });
+    io.observe(el);
+  });
+}
+
+async function loadPortfolio() {
+  try {
+    allProjects = await api.get('/portfolio');
+    const categories = ['All', ...new Set(allProjects.map(p => p.category))];
+    document.getElementById('filterBar').innerHTML = categories.map((c, i) =>
+      `<button class="filter-chip ${i === 0 ? 'active' : ''}" data-cat="${c}">${c}</button>`).join('');
+
+    document.querySelectorAll('.filter-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-chip').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderProjects(btn.dataset.cat);
+      });
+    });
+
+    renderProjects('All');
+  } catch (e) { console.error(e); }
+}
+document.addEventListener('partials:ready', loadPortfolio);
+</script>
+</body>
+</html>
